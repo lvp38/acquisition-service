@@ -18,11 +18,11 @@ async function createSample(req, res) {
 
     try {
 
-        // Obtener las features
-        const features = await kunnaService.getFeatures();
+        // Obtener la muestra completa desde KUNNA
+        const sampleData = await kunnaService.acquireSample();
 
-        // Almacenar la muestra
-        const sample = await sampleService.saveSample(features);
+        // Almacenar la muestra en MongoDB
+        const sample = await sampleService.saveSample(sampleData);
 
         // Construir la respuesta según el contrato
         res.status(201).json({
@@ -34,14 +34,23 @@ async function createSample(req, res) {
 
     } catch (error) {
 
-        if (error.code === 'NOT_IMPLEMENTED') {
-            return res.status(501).json({
+        console.error(error);
+
+        // KUNNA no responde a tiempo
+        if (error.code === 'KUNNA_TIMEOUT') {
+            return res.status(504).json({
                 message: error.message
             });
         }
 
-        console.error(error);
+        // Error o respuesta inválida de la API externa
+        if (error.code === 'KUNNA_ERROR') {
+            return res.status(502).json({
+                message: error.message
+            });
+        }
 
+        // Error al procesar o guardar en MongoDB
         res.status(500).json({
             message: 'Internal server error'
         });
